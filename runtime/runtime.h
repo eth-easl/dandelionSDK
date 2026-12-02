@@ -18,6 +18,9 @@ typedef struct IoSet {
 typedef struct RuntimeData {
   IoSet *input_sets;
   IoSet *output_sets;
+  // number of plan input sets a metafunction planner created, see
+  // dandelion_meta_add_plan_input_set
+  size_t meta_plan_input_sets;
 } RuntimeData;
 
 extern RuntimeData __runtime_global_data;

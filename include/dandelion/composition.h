@@ -34,6 +34,14 @@ extern "C" {
         int err = dandelion_comp_set_plan(comp);
         dandelion_comp_free(comp);
 
+    Data computed by the planner is passed to the plan in a plan input set
+    (see meta_function.h), which the plan gets as additional input:
+
+        size_t weights = dandelion_meta_add_plan_input_set();
+        dandelion_meta_add_plan_input(weights, item);
+        dandelion_comp_arg(comp, call, "weights", DANDELION_SHARDING_ALL,
+                           dandelion_comp_plan_input(comp, weights));
+
     Errors are sticky: the first failing call is recorded (see
     dandelion_comp_error) and every following call becomes a no-op that
     returns invalid handles. So a planner can build the whole composition
@@ -92,8 +100,10 @@ typedef enum DandelionJoin {
 // output sets. Returns NULL if there is not enough memory.
 DandelionComposition *dandelion_comp_new(const char *name, size_t num_inputs,
                                          size_t num_outputs);
-// Like dandelion_comp_new, but with as many inputs and outputs as the
-// metafunction application this planner is run for, as required by
+// Like dandelion_comp_new, but with as many inputs as the metafunction
+// application this planner is run for has data inputs and as many outputs as
+// it has outputs, as required by dandelion_comp_set_plan. The inputs for the
+// plan input sets are added by dandelion_comp_plan_input and
 // dandelion_comp_set_plan.
 DandelionComposition *dandelion_comp_new_plan(const char *name);
 // Frees the composition and everything it owns, including rendered source.
@@ -104,6 +114,15 @@ const char *dandelion_comp_error(const DandelionComposition *comp);
 
 // The input set at position idx.
 DandelionSet dandelion_comp_input(DandelionComposition *comp, size_t idx);
+
+// The input set getting the plan input set at set_idx, as returned by
+// dandelion_meta_add_plan_input_set. It is the input at position
+// dandelion_meta_input_count() + set_idx, which is added to the composition
+// together with the inputs before it if it does not have them yet. Fails if
+// the plan input set was not created or the composition has fewer inputs
+// than the application has data inputs.
+DandelionSet dandelion_comp_plan_input(DandelionComposition *comp,
+                                       size_t set_idx);
 
 // Declares a function with the given parameter and return set names. It
 // needs to be registered on the platform under the same name.
@@ -154,7 +173,12 @@ void dandelion_comp_output(DandelionComposition *comp, size_t idx,
 const char *dandelion_comp_render(DandelionComposition *comp, size_t *len);
 
 // Renders the composition and sets it as plan of the metafunction with
-// dandelion_meta_set_plan. Returns 0 on success, -1 otherwise.
+// dandelion_meta_set_plan. Inputs for plan input sets the composition does
+// not use are added first, so the composition needs to have as many inputs
+// as the application has data inputs plus at most one per plan input set
+// (as built with dandelion_comp_new_plan and dandelion_comp_plan_input).
+// Create all plan input sets before, as the plan has a fixed number of
+// inputs. Returns 0 on success, -1 otherwise.
 int dandelion_comp_set_plan(DandelionComposition *comp);
 
 #ifdef __cplusplus

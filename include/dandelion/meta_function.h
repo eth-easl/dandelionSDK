@@ -7,6 +7,8 @@ extern "C" {
 
 #include <stddef.h>
 
+#include "io_buffer.h"
+
 /*
     Helpers for writing the planner of a metafunction.
 
@@ -23,11 +25,27 @@ extern "C" {
     That composition is run on the data inputs and produces the outputs, both
     matched by position: its first input set gets `a`, its first output set
     becomes `d` and so on.
+
+    The planner can also pass data of its own to the composition, in any
+    number of plan input sets it creates while running (see
+    dandelion_meta_add_plan_input_set). They are input sets of the
+    composition after the data inputs, in the order they were created: for
+    the application above, the composition gets the first plan input set as
+    its fourth input set. Its number of input sets is the number of data
+    inputs plus the number of plan input sets.
 */
 
 #define DANDELION_META_INPUT_METADATA_SET "__dandelion_metadata_in"
 #define DANDELION_META_OUTPUT_METADATA_SET "__dandelion_metadata_out"
 #define DANDELION_META_COMPOSITION_SET "composition"
+// Output set holding the items of all plan input sets. The platform splits it
+// into the plan input sets by the index the functions below prefix the item
+// idents with (`<index>:<ident>`), and strips the prefix again.
+#define DANDELION_META_PLAN_INPUTS_SET "plan_inputs"
+#define DANDELION_META_PLAN_INPUT_INDEX_SEPARATOR ':'
+
+// Returned for a plan input set that could not be created
+#define DANDELION_META_INVALID_SET ((size_t)-1)
 
 // Description of a data input of the metafunction application
 typedef struct DandelionMetaInput {
@@ -65,11 +83,28 @@ size_t dandelion_meta_output_count(void);
 int dandelion_meta_get_output(size_t idx, DandelionMetaOutput *output);
 
 // Sets the composition to run in place of the metafunction, given as source
-// with exactly as many input and output sets as the application has. The
+// with as many input sets as the application has data inputs plus the number
+// of plan input sets, and as many output sets as the application has. The
 // source is copied, so it does not need to outlive the call. Can only be set
 // once. Returns 0 on success, -1 if the function is no planner, the plan was
 // already set or there is not enough memory.
 int dandelion_meta_set_plan(const char *composition, size_t composition_len);
+
+// Creates a new, empty plan input set and returns its index among the plan
+// input sets, starting at 0. The composition gets it as input set at position
+// dandelion_meta_input_count() + index. Returns DANDELION_META_INVALID_SET if
+// the function is no planner.
+size_t dandelion_meta_add_plan_input_set(void);
+
+// Number of plan input sets created so far.
+size_t dandelion_meta_plan_input_set_count(void);
+
+// Adds an item to the plan input set at set_idx, the composition gets it with
+// the same ident, key and data. As for dandelion_add_output, the data is not
+// copied and needs to stay valid until the function exits. The ident is
+// copied. Returns 0 on success, -1 if there is no such plan input set or there
+// is not enough memory.
+int dandelion_meta_add_plan_input(size_t set_idx, IoBuffer item);
 
 #ifdef __cplusplus
 }

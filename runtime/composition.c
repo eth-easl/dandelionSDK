@@ -118,7 +118,8 @@ struct DandelionComposition {
   Vec names;     // Name, parameter and return set names of functions
   Vec functions; // Function
   Vec calls;     // Call
-  Vec sets;      // Set, the first num_inputs are the inputs
+  Vec sets;      // Set, inputs and return sets of calls
+  Vec inputs;    // size_t, set id per input, num_inputs long
   Vec args;      // Arg
   Vec joins;     // JoinEntry
   Vec outputs;   // size_t, set id per output, INVALID while not set
@@ -181,6 +182,7 @@ DandelionComposition *dandelion_comp_new(const char *name, size_t num_inputs,
   comp->num_inputs = num_inputs;
   comp->name = intern(comp, name);
   if (vec_reserve(&comp->sets, sizeof(Set), num_inputs) != 0 ||
+      vec_reserve(&comp->inputs, sizeof(size_t), num_inputs) != 0 ||
       vec_reserve(&comp->outputs, sizeof(size_t), num_outputs) != 0 ||
       comp->error != NULL) {
     dandelion_comp_free(comp);
@@ -188,8 +190,10 @@ DandelionComposition *dandelion_comp_new(const char *name, size_t num_inputs,
   }
   for (size_t i = 0; i < num_inputs; i++) {
     VEC_AT(comp->sets, Set, i) = (Set){INVALID, i, {0, 0}};
+    VEC_AT(comp->inputs, size_t, i) = i;
   }
   comp->sets.len = num_inputs;
+  comp->inputs.len = num_inputs;
   for (size_t i = 0; i < num_outputs; i++) {
     VEC_AT(comp->outputs, size_t, i) = INVALID;
   }
@@ -211,6 +215,7 @@ void dandelion_comp_free(DandelionComposition *comp) {
   vec_free(&comp->functions);
   vec_free(&comp->calls);
   vec_free(&comp->sets);
+  vec_free(&comp->inputs);
   vec_free(&comp->args);
   vec_free(&comp->joins);
   vec_free(&comp->outputs);
@@ -234,9 +239,49 @@ DandelionSet dandelion_comp_input(DandelionComposition *comp, size_t idx) {
     fail(comp, "input index out of range");
     return set;
   }
-  // inputs are the first sets
-  set.id = idx;
+  set.id = VEC_AT(comp->inputs, size_t, idx);
   return set;
+}
+
+// appends an input to the composition, returns 0 on success
+static int add_input(DandelionComposition *comp) {
+  size_t set = push(comp, &comp->sets, sizeof(Set));
+  if (set == INVALID) {
+    return -1;
+  }
+  size_t input = push(comp, &comp->inputs, sizeof(size_t));
+  if (input == INVALID) {
+    comp->sets.len--;
+    return -1;
+  }
+  VEC_AT(comp->sets, Set, set) = (Set){INVALID, input, {0, 0}};
+  VEC_AT(comp->inputs, size_t, input) = set;
+  comp->num_inputs++;
+  return 0;
+}
+
+// the plan input sets follow the data inputs of the application
+DandelionSet dandelion_comp_plan_input(DandelionComposition *comp,
+                                       size_t set_idx) {
+  DandelionSet set = {INVALID};
+  if (!modifiable(comp)) {
+    return set;
+  }
+  size_t num_data_inputs = dandelion_meta_input_count();
+  if (set_idx >= dandelion_meta_plan_input_set_count()) {
+    fail(comp, "plan input set does not exist");
+    return set;
+  }
+  if (comp->num_inputs < num_data_inputs) {
+    fail(comp, "composition has fewer inputs than the application");
+    return set;
+  }
+  while (comp->num_inputs <= num_data_inputs + set_idx) {
+    if (add_input(comp) != 0) {
+      return set;
+    }
+  }
+  return dandelion_comp_input(comp, num_data_inputs + set_idx);
 }
 
 DandelionFunction dandelion_comp_function(DandelionComposition *comp,
@@ -337,8 +382,8 @@ DandelionSet dandelion_comp_ret(DandelionComposition *comp, DandelionCall call,
     fail(comp, "invalid call handle");
     return handle;
   }
-  // a return set can only be bound to one set
-  for (size_t i = comp->num_inputs; i < comp->sets.len; i++) {
+  // a return set can only be bound to one set, inputs belong to no call
+  for (size_t i = 0; i < comp->sets.len; i++) {
     Set *set = &VEC_AT(comp->sets, Set, i);
     if (set->call == call.id && name_equals(comp, set->ret, ret)) {
       handle.id = i;
@@ -529,7 +574,8 @@ static void write_call(DandelionComposition *comp, size_t call) {
   }
   write_c_str(comp, ") => (");
   separator = "";
-  for (size_t i = comp->num_inputs; i < comp->sets.len; i++) {
+  // inputs belong to no call
+  for (size_t i = 0; i < comp->sets.len; i++) {
     Set *set = &VEC_AT(comp->sets, Set, i);
     if (set->call != call) {
       continue;
@@ -587,7 +633,7 @@ const char *dandelion_comp_render(DandelionComposition *comp, size_t *len) {
     write_c_str(comp, "(");
     for (size_t i = 0; i < comp->num_inputs; i++) {
       write_c_str(comp, i > 0 ? ", " : "");
-      write_set(comp, i);
+      write_set(comp, VEC_AT(comp->inputs, size_t, i));
     }
     write_c_str(comp, ") => (");
     for (size_t i = 0; i < comp->outputs.len; i++) {
@@ -613,9 +659,20 @@ int dandelion_comp_set_plan(DandelionComposition *comp) {
   if (comp == NULL) {
     return -1;
   }
-  if (comp->num_inputs != dandelion_meta_input_count() ||
+  size_t num_data_inputs = dandelion_meta_input_count();
+  size_t num_inputs = num_data_inputs + dandelion_meta_plan_input_set_count();
+  // plan input sets the composition does not use still need to be inputs
+  if (comp->num_inputs >= num_data_inputs && modifiable(comp)) {
+    while (comp->num_inputs < num_inputs) {
+      if (add_input(comp) != 0) {
+        return -1;
+      }
+    }
+  }
+  if (comp->num_inputs != num_inputs ||
       comp->outputs.len != dandelion_meta_output_count()) {
-    fail(comp, "number of inputs or outputs does not match the application");
+    fail(comp, "number of inputs or outputs does not match the application "
+               "and plan input sets");
     return -1;
   }
   size_t len = 0;

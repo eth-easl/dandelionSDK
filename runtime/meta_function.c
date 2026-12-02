@@ -1,6 +1,7 @@
 #include "../include/dandelion/meta_function.h"
 
 #include "../include/dandelion/runtime.h"
+#include "runtime.h"
 
 // size of an input metadata item: number of items, summed size of the items
 // with known size and number of items with unknown size, all as little endian
@@ -141,5 +142,61 @@ int dandelion_meta_set_plan(const char *composition, size_t composition_len) {
       .key = 0,
   };
   dandelion_add_output((size_t)set_idx, plan);
+  return 0;
+}
+
+static long plan_inputs_set(void) {
+  return find_output_set(DANDELION_META_PLAN_INPUTS_SET,
+                         sizeof(DANDELION_META_PLAN_INPUTS_SET) - 1);
+}
+
+// the platform only returns the plan inputs set to planners
+size_t dandelion_meta_add_plan_input_set(void) {
+  if (plan_inputs_set() < 0) {
+    return DANDELION_META_INVALID_SET;
+  }
+  return rtdata.meta_plan_input_sets++;
+}
+
+size_t dandelion_meta_plan_input_set_count(void) {
+  return rtdata.meta_plan_input_sets;
+}
+
+// maximum number of decimal digits of a size_t (64 bit)
+#define MAX_INDEX_DIGITS 20
+
+// all plan input sets are encoded in the plan inputs set, with the index of
+// the plan input set as decimal prefix of the item ident
+int dandelion_meta_add_plan_input(size_t set_idx, IoBuffer item) {
+  long set = plan_inputs_set();
+  if (set < 0 || set_idx >= rtdata.meta_plan_input_sets) {
+    return -1;
+  }
+
+  char digits[MAX_INDEX_DIGITS];
+  size_t num_digits = 0;
+  do {
+    digits[MAX_INDEX_DIGITS - 1 - num_digits++] = (char)('0' + set_idx % 10);
+    set_idx /= 10;
+  } while (set_idx > 0);
+
+  // outputs are read after the function exits, so the ident needs to be in
+  // memory that outlives the caller
+  size_t ident_len = num_digits + 1 + item.ident_len;
+  char *ident = dandelion_alloc(ident_len, 1);
+  if (ident == NULL) {
+    return -1;
+  }
+  for (size_t i = 0; i < num_digits; i++) {
+    ident[i] = digits[MAX_INDEX_DIGITS - num_digits + i];
+  }
+  ident[num_digits] = DANDELION_META_PLAN_INPUT_INDEX_SEPARATOR;
+  for (size_t i = 0; i < item.ident_len; i++) {
+    ident[num_digits + 1 + i] = item.ident[i];
+  }
+
+  item.ident = ident;
+  item.ident_len = ident_len;
+  dandelion_add_output((size_t)set, item);
   return 0;
 }

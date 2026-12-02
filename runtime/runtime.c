@@ -36,6 +36,7 @@ void dandelion_init(void) {
   free_root = NULL;
   alloc_base = 0;
   last_descriptor = 0;
+  rtdata.meta_plan_input_sets = 0;
 
   // parse raw input data into tree structure
   rtdata.input_sets =
