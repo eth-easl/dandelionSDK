@@ -157,6 +157,9 @@ jobs:
       working-directory: dandelionSDK/libc_test/scripts
       run: jupyter nbconvert --to notebook --execute --inplace analyze_results.ipynb
 
+    # TODO add check for regressions, i.e. make sure no tests that passed in the past are not passing anymore.
+    # If it is a push to main, and there are no regressions also add the new file to the commit.
+
     - name: Prepare uploaded results
       run: |
         mkdir -p uploaded-results
@@ -233,7 +236,9 @@ jobs:
         run: |
           mkdir $BUILD_DIR
           cd $BUILD_DIR
-          cmake $SDK_SRC/python -DDANDELION_CLANG="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang"
+          cmake $SDK_SRC/python \
+            -DDANDELION_CLANG="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang" \
+            -DDANDELION_CLANGPP="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang++"
           make -j
           
 
