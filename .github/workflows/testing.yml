@@ -127,7 +127,7 @@ jobs:
     - name: Install analysis dependencies
       run: python -m pip install --upgrade pip nbconvert jupyter pandas tabulate
 
-    - uses: actions/download-artifact@v4
+    - uses: actions/download-artifact@v8
       with:
         name: release-package-Release-debug-${{ matrix.cpu }}
         path: downloaded-package
@@ -207,7 +207,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential ca-certificates make file \
             wget gpg lsb-release software-properties-common \
-            gcc g++ automake curl libtool-bin
+            gcc g++ automake curl libtool-bin libltdl-dev
 
       - name: Install clang-20
         run: |
@@ -216,7 +216,7 @@ jobs:
           sudo /tmp/llvm.sh 20
           sudo ln -sf /usr/bin/ld.lld-20 /usr/bin/ld.lld
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-package-Release-debug-${{ matrix.cpu }}
           path: downloaded-package
@@ -240,6 +240,12 @@ jobs:
             -DDANDELION_CLANG="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang" \
             -DDANDELION_CLANGPP="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang++"
           make -j
+      
+      - name: Dump logs on failure
+        if: failure()
+        run: |
+          cat $BUILD_DIR/libffi/stamp/*.log
+          
           
 
   publish-release:
