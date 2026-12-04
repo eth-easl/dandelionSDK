@@ -241,11 +241,20 @@ jobs:
             -DDANDELION_CLANGPP="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang++"
           make -j
       
-      - name: Dump logs on failure
+      - name: Dump ffi logs on failure
         if: failure()
         run: |
           cat $BUILD_DIR/libffi/stamp/*.log
-          
+       
+      - name: Dump cpython logs on failure
+        if: failure()
+        run: |
+          cat $BUILD_DIR/cpython/stamp/*.log   
+      
+      - name: python_deps dump
+        if: failure()
+        run: ls -lhaR $BUILD_DIR/python_deps
+
           
 
   publish-release:
