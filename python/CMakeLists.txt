@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.25)
 project(CPythonBuild LANGUAGES C)
 
 include(ExternalProject)
@@ -81,6 +81,7 @@ ExternalProject_Add(zlib
     CONFIGURE_ENVIRONMENT_MODIFICATION
         CC=set:${DANDELION_CLANG}
         ${ISOALTED_PKG_ENV}
+    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
 
     CMAKE_ARGS
         -DCMAKE_BUILD_TYPE=Release
@@ -91,7 +92,6 @@ ExternalProject_Add(zlib
         -DZLIB_BUILD_MINIZIP=ON
         -DZLIB_INSTALL=ON
 
-    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
     BUILD_COMMAND make -j
 
     # Helpful logging/TTY
@@ -117,6 +117,7 @@ ExternalProject_Add(libffi
     UPDATE_DISCONNECTED 1
 
     CONFIGURE_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
+    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
 
     # Configure step with environment variables
     CONFIGURE_COMMAND
@@ -139,7 +140,6 @@ ExternalProject_Add(libffi
         --disable-docs
         --prefix=<INSTALL_DIR>
 
-    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
     BUILD_COMMAND make -j
 
     # Helpful logging/TTY
@@ -171,6 +171,7 @@ ExternalProject_Add(cpython
     UPDATE_DISCONNECTED 1
 
     CONFIGURE_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
+    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
 
     # Configure step with environment variables
     CONFIGURE_COMMAND
@@ -202,7 +203,6 @@ ExternalProject_Add(cpython
         --with-pydebug
     COMMAND make regen-frozen
     
-    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
     BUILD_COMMAND make -j
     
     INSTALL_COMMAND cmake -E echo "Skipping install step."

@@ -246,6 +246,11 @@ jobs:
         run: |
           cat $BUILD_DIR/libffi/stamp/*.log
        
+      - name: Dump ffi logs on failure
+        if: failure()
+        run: |
+          cat $BUILD_DIR/zlib/stamp/*.log
+
       - name: Dump cpython logs on failure
         if: failure()
         run: |
