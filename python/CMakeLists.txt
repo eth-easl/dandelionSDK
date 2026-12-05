@@ -60,7 +60,7 @@ endif()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/empty_pkg)
 # Set up isolated env variables to make sure pkg_config does not detect other packages
 set(ISOALTED_PKG_ENV
-    "PKG_CONFIG=set:false"
+    "PKG_CONFIG=set:/usr/bin/false"
     "PKG_CONFIG_PATH=set:${CMAKE_BINARY_DIR}/empty_pkg"
     "PKG_CONFIG_LIBDIR=set:${CMAKE_BINARY_DIR}/empty_pkg"
 )
@@ -200,7 +200,7 @@ ExternalProject_Add(cpython
         --without-builtin-hashlib-hashes
         --disable-test-modules
         --with-openssl=/opt/libssl
-        --with-pydebug
+        --with-pkg-config=no
     COMMAND make regen-frozen
     
     BUILD_COMMAND make -j

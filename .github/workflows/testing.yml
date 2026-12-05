@@ -246,7 +246,7 @@ jobs:
         run: |
           cat $BUILD_DIR/libffi/stamp/*.log
        
-      - name: Dump ffi logs on failure
+      - name: Dump zlib logs on failure
         if: failure()
         run: |
           cat $BUILD_DIR/zlib/stamp/*.log
@@ -261,11 +261,6 @@ jobs:
         run: |
           cat $BUILD_DIR/cpython/build/config.log
 
-      - name: check if compiler leaks
-        if: failure()
-        run: |
-          $SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang -E -x c /dev/null -v
-      
       - name: python_deps dump
         if: failure()
         run: ls -lhaR $BUILD_DIR/python_deps
