@@ -256,6 +256,16 @@ jobs:
         run: |
           cat $BUILD_DIR/cpython/stamp/*.log   
       
+      - name: check config log
+        if: failure()
+        run: |
+          cat $BUILD_DIR/cpython/build/config.log
+
+      - name: check if compiler leaks
+        if: failure()
+        run: |
+          $SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang -E -x c /dev/null -v
+      
       - name: python_deps dump
         if: failure()
         run: ls -lhaR $BUILD_DIR/python_deps
@@ -290,12 +300,27 @@ jobs:
         mkdir -p release-assets
         tar -czf release-assets/test_artifacts.tar.gz -C downloaded-results .
         cp downloaded-packages/*.tar.gz release-assets/
-        if ! gh release view testing >/dev/null 2>&1; then
-          gh release create testing --title "testing" --notes "" --latest=false --draft
+        if ! gh release view $RELEASE_TARGET >/dev/null 2>&1; then
+          gh release create $RELEASE_TARGET --title "$RELEASE_TARGET" --notes "" $ADDITIONAL_FLAGS
         else
-          gh release edit testing --title "testing" --latest=false --draft
+          gh release edit $RELEASE_TARGET --title "$RELEASE_TARGET" $ADDITIONAL_FLAGS
         fi
-        gh release upload testing release-assets/* --clobber
+        gh release upload $RELEASE_TARGET release-assets/* --clobber
       env:
         GH_REPO: ${{ github.repository }}
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        RELEASE_TARGET: |- 
+          ${{ case(
+            github.event_name == 'push' && github.ref_name == 'main', 'latest',
+            github.event_name == 'pull_request' && github.base_ref == 'main', 'main_pr',
+            github.event_name == 'push' && github.ref_name == 'dev/staging', 'experimental',
+            github.event_name == 'pull_request' && github.base_ref == 'dev/staging', 'staring_pr',
+            github.ref_name == 'dev/testing', 'testing',
+            'spurious'
+          )}}
+        ADDITIONAL_FLAGS: |-
+          ${{ case(
+            github.event_name == 'push' && github.ref_name == 'main', '--latest=true',
+            github.event_name == 'push' && github.ref_name == 'dev/staging', '--latest=false --prerelease',
+           '--latest=false --draft'
+           )}}
