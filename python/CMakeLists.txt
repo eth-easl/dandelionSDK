@@ -20,9 +20,6 @@ else()
     message(WARNING "build parallel was already set")
 endif()
 
-# Where CPython "make altinstall" will install
-set(PYTHON_INSTALL_PREFIX "${CMAKE_BINARY_DIR}" CACHE PATH "Install prefix for CPython")
-
 # Allow overwiting the tag from the CLI: -DCPYTHON_TAG=<tag/commit>
 set(CPYTHON_TAG "3.14" CACHE STRING "CPython git tag/branch/commit")
 set(ZLIB_TAG "v1.4" CACHE STRING "zlib git tag/branch/commit")
@@ -60,6 +57,14 @@ if ("${DANDELION_CLANGPP}" STREQUAL "")
     message(FATAL_ERROR "No set C++ compiler")
 endif()
 
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/empty_pkg)
+# Set up isolated env variables to make sure pkg_config does not detect other packages
+set(ISOALTED_PKG_ENV
+    "PKG_CONFIG=set:false"
+    "PKG_CONFIG_PATH=set:${CMAKE_BINARY_DIR}/empty_pkg"
+    "PKG_CONFIG_LIBDIR=set:${CMAKE_BINARY_DIR}/empty_pkg"
+)
+
 ExternalProject_Add(zlib
     PREFIX       "${CMAKE_BINARY_DIR}/zlib"
     SOURCE_DIR   "${CMAKE_BINARY_DIR}/zlib/src"
@@ -75,6 +80,7 @@ ExternalProject_Add(zlib
     
     CONFIGURE_ENVIRONMENT_MODIFICATION
         CC=set:${DANDELION_CLANG}
+        ${ISOALTED_PKG_ENV}
 
     CMAKE_ARGS
         -DCMAKE_BUILD_TYPE=Release
@@ -84,6 +90,9 @@ ExternalProject_Add(zlib
         -DZLIB_BUILD_STATIC=ON
         -DZLIB_BUILD_MINIZIP=ON
         -DZLIB_INSTALL=ON
+
+    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
+    BUILD_COMMAND make -j
 
     # Helpful logging/TTY
     LOG_CONFIGURE 1
@@ -107,6 +116,8 @@ ExternalProject_Add(libffi
     GIT_SHALLOW    1
     UPDATE_DISCONNECTED 1
 
+    CONFIGURE_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
+
     # Configure step with environment variables
     CONFIGURE_COMMAND
     COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> <SOURCE_DIR>/autogen.sh
@@ -127,6 +138,9 @@ ExternalProject_Add(libffi
         --disable-exec_static-tramp
         --disable-docs
         --prefix=<INSTALL_DIR>
+
+    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
+    BUILD_COMMAND make -j
 
     # Helpful logging/TTY
     LOG_CONFIGURE 1
@@ -149,12 +163,14 @@ ExternalProject_Add(cpython
     BINARY_DIR   "${CMAKE_BINARY_DIR}/cpython/build"
     STAMP_DIR    "${CMAKE_BINARY_DIR}/cpython/stamp"
     TMP_DIR      "${CMAKE_BINARY_DIR}/cpython/tmp"
-    INSTALL_DIR  "${PYTHON_INSTALL_PREFIX}/cpython/target"
+    INSTALL_DIR  "${CMAKE_BINARY_DIR}"
 
     GIT_REPOSITORY https://github.com/python/cpython.git
     GIT_TAG        "${CPYTHON_TAG}"
     GIT_SHALLOW    1
     UPDATE_DISCONNECTED 1
+
+    CONFIGURE_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
 
     # Configure step with environment variables
     CONFIGURE_COMMAND
@@ -185,7 +201,10 @@ ExternalProject_Add(cpython
         --with-openssl=/opt/libssl
         --with-pydebug
     COMMAND make regen-frozen
-
+    
+    BUILD_ENVIRONMENT_MODIFICATION ${ISOALTED_PKG_ENV}
+    BUILD_COMMAND make -j
+    
     INSTALL_COMMAND cmake -E echo "Skipping install step."
 
     # Helpful logging/TTY
