@@ -1,8 +1,8 @@
-name: release testing with all library versions
+name: run tests and build release
 
 on:
   push:
-    branches: [ "main", "dev/staging" ]
+    branches: [ "main", "dev/staging", "dev/test" ]
   pull_request:
     branches: [ "main", "dev/staging" ]
 
@@ -179,6 +179,7 @@ jobs:
       fail-fast: false
       matrix:
         cpu: ["x86_64", "aarch64"]
+        platform: ["debug", "mmu_linux", "kvm"]
         include:
           - host: "ubuntu-24.04"
             cpu: "x86_64"
@@ -218,14 +219,14 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: release-package-Release-debug-${{ matrix.cpu }}
+          name: release-package-Release-${{ matrix.platform }}-${{ matrix.cpu }}
           path: downloaded-package
 
       - name: Unpack release SDK for libc-test
         run: |
           rm -rf "$SDK_INSTALL"
           mkdir -p "$SDK_INSTALL"
-          tar -xzf "downloaded-package/dandelion_sdk_Release_debug_${{ matrix.cpu }}.tar.gz" -C "$GITHUB_WORKSPACE"
+          tar -xzf "downloaded-package/dandelion_sdk_Release_${{ matrix.platform }}_${{ matrix.cpu }}.tar.gz" -C "$GITHUB_WORKSPACE"
 
       - name: Create compiler wrapper from release SDK
         run: |
@@ -240,30 +241,16 @@ jobs:
             -DDANDELION_CLANG="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang" \
             -DDANDELION_CLANGPP="$SDK_INSTALL/${{ matrix.cpu }}-unknown-dandelion-clang++"
           make -j
-      
-      - name: Dump ffi logs on failure
-        if: failure()
-        run: |
-          cat $BUILD_DIR/libffi/stamp/*.log
-       
-      - name: Dump zlib logs on failure
-        if: failure()
-        run: |
-          cat $BUILD_DIR/zlib/stamp/*.log
+    
+      - name: Compress
+        shell: bash
+        working-directory: ${{ github.workspace }}/build/cpython/build
+        run: tar -czf "cpython_Release_${{matrix.platform}}_${{matrix.cpu}}.tar.gz" python
 
-      - name: Dump cpython logs on failure
-        if: failure()
-        run: |
-          cat $BUILD_DIR/cpython/stamp/*.log   
-      
-      - name: check config log
-        if: failure()
-        run: |
-          cat $BUILD_DIR/cpython/build/config.log
-
-      - name: python_deps dump
-        if: failure()
-        run: ls -lhaR $BUILD_DIR/python_deps
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cpython-Release-${{ matrix.platform }}-${{ matrix.cpu }}
+          path: ${{ github.workspace }}/build/cpython/build/cpython_Release_${{matrix.platform}}_${{matrix.cpu}}.tar.gz
 
           
 
@@ -288,6 +275,12 @@ jobs:
         pattern: release-package-*
         path: downloaded-packages
         merge-multiple: true
+    
+    - uses: actions/download-artifact@v7
+      with:
+        pattern: cpython-Release-*
+        path: downloaded-cpython
+        merge-multiple: true
 
     - name: Publish release assets
       shell: bash
@@ -295,6 +288,7 @@ jobs:
         mkdir -p release-assets
         tar -czf release-assets/test_artifacts.tar.gz -C downloaded-results .
         cp downloaded-packages/*.tar.gz release-assets/
+        cp downloaded-cpython/* release-assets/
         if ! gh release view $RELEASE_TARGET >/dev/null 2>&1; then
           gh release create $RELEASE_TARGET --title "$RELEASE_TARGET" --notes "" $ADDITIONAL_FLAGS
         else
