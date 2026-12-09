@@ -173,6 +173,7 @@ fn test_read(stdin_content: &[u8], read_buffer_size: usize) {
             items: vec![DandelionItem {
                 ident: "stdin",
                 key: 0,
+                logical_size: 0,
                 data: stdin_content.to_vec(),
             }],
         }],
@@ -361,6 +362,7 @@ fn open_test() {
                 items: vec![DandelionItem {
                     ident: "input_file",
                     key: 0,
+                    logical_size: 0,
                     data: input_file_content.to_vec(),
                 }],
             },
@@ -370,11 +372,13 @@ fn open_test() {
                     DandelionItem {
                         ident: "nested_file/file_in_folder",
                         key: 0,
+                        logical_size: 0,
                         data: file_in_folder_content.to_vec(),
                     },
                     DandelionItem {
                         ident: "nested_file/another_folder/another_file",
                         key: 0,
+                        logical_size: 0,
                         data: another_file_content.to_vec(),
                     },
                 ],
@@ -496,6 +500,7 @@ fn lseek_test() {
         items: vec![DandelionItem {
             ident: "input_file",
             key: 0,
+            logical_size: 0,
             data: input_slice.to_vec(),
         }],
     }];
@@ -597,6 +602,7 @@ fn link_test() {
             items: vec![DandelionItem {
                 ident: file_name,
                 key: 0,
+                logical_size: 0,
                 data: file_content.to_vec(),
             }],
         },
@@ -606,11 +612,13 @@ fn link_test() {
                 DandelionItem {
                     ident: file_in_folder_name,
                     key: 0,
+                    logical_size: 0,
                     data: file_in_folder_content.to_vec(),
                 },
                 DandelionItem {
                     ident: another_file_name,
                     key: 0,
+                    logical_size: 0,
                     data: another_file_content.to_vec(),
                 },
             ],
@@ -714,6 +722,7 @@ fn unlink_test() {
             items: vec![DandelionItem {
                 ident: file_name,
                 key: 0,
+                logical_size: 0,
                 data: file_content.to_vec(),
             }],
         },
@@ -723,11 +732,13 @@ fn unlink_test() {
                 DandelionItem {
                     ident: file_in_folder_name,
                     key: 0,
+                    logical_size: 0,
                     data: file_in_folder_content.to_vec(),
                 },
                 DandelionItem {
                     ident: another_file_name,
                     key: 0,
+                    logical_size: 0,
                     data: another_file_content.to_vec(),
                 },
             ],
@@ -788,6 +799,7 @@ fn stat_test() {
         items: vec![DandelionItem {
             ident: file_name,
             key: 0,
+            logical_size: 0,
             data: file_content.to_vec(),
         }],
     }];
@@ -819,6 +831,7 @@ fn fstat_test() {
         items: vec![DandelionItem {
             ident: file_name,
             key: 0,
+            logical_size: 0,
             data: file_content.to_vec(),
         }],
     }];

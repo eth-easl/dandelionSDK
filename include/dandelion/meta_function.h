@@ -6,6 +6,7 @@ extern "C" {
 #endif
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "io_buffer.h"
 
@@ -60,6 +61,10 @@ typedef struct DandelionMetaInput {
   // Number of items whose size is not known yet (IO items that are only
   // fetched when the plan runs). They are not part of known_size.
   size_t num_unknown_size;
+  // Sum of the logical sizes of the items (see IoBuffer::logical_size),
+  // saturating at UINT64_MAX. Items that were not given one, such as IO items,
+  // count as 0.
+  uint64_t logical_size;
 } DandelionMetaInput;
 
 // Description of an output of the metafunction application

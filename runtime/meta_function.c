@@ -4,9 +4,10 @@
 #include "runtime.h"
 
 // size of an input metadata item: number of items, summed size of the items
-// with known size and number of items with unknown size, all as little endian
-// u64
-#define INPUT_METADATA_ITEM_SIZE 24
+// with known size, number of items with unknown size and summed logical size,
+// all as little endian u64 (SetMetadata in dandelion). The platform only
+// appends new values, so longer items are accepted.
+#define INPUT_METADATA_ITEM_SIZE 32
 
 static int ident_equals(const char *ident, size_t ident_len, const char *name,
                         size_t name_len) {
@@ -54,10 +55,10 @@ static long output_metadata_set(void) {
 }
 
 // reads a little endian u64, independent of alignment and host byte order
-static size_t read_le_u64(const unsigned char *bytes) {
-  size_t value = 0;
+static uint64_t read_le_u64(const unsigned char *bytes) {
+  uint64_t value = 0;
   for (size_t i = 0; i < 8; i++) {
-    value |= (size_t)bytes[i] << (8 * i);
+    value |= (uint64_t)bytes[i] << (8 * i);
   }
   return value;
 }
@@ -78,7 +79,7 @@ int dandelion_meta_get_input(size_t idx, DandelionMetaInput *input) {
   }
   // items are in application order
   IoBuffer *item = dandelion_get_input((size_t)set_idx, idx);
-  if (item == NULL || item->data_len != INPUT_METADATA_ITEM_SIZE) {
+  if (item == NULL || item->data_len < INPUT_METADATA_ITEM_SIZE) {
     return -1;
   }
   const unsigned char *data = item->data;
@@ -87,6 +88,7 @@ int dandelion_meta_get_input(size_t idx, DandelionMetaInput *input) {
   input->num_items = read_le_u64(data);
   input->known_size = read_le_u64(data + 8);
   input->num_unknown_size = read_le_u64(data + 16);
+  input->logical_size = read_le_u64(data + 24);
   return 0;
 }
 

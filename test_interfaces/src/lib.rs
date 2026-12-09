@@ -49,6 +49,22 @@ pub(crate) mod dandelion_structures {
             };
         }
         pub fn get_item_data(&self, set_name: &str, item_name: &str) -> Option<&[u8]> {
+            let buffer_data = self.find_output_buffer(set_name, item_name)?;
+            if buffer_data.data_len != 0 && buffer_data.data.is_null() {
+                panic!("Non zero length data has NULL pointer");
+            }
+            return unsafe {
+                Some(core::slice::from_raw_parts(
+                    buffer_data.data as *const u8,
+                    buffer_data.data_len,
+                ))
+            };
+        }
+        pub fn get_item_logical_size(&self, set_name: &str, item_name: &str) -> Option<u64> {
+            self.find_output_buffer(set_name, item_name)
+                .map(|buffer| buffer.logical_size)
+        }
+        fn find_output_buffer(&self, set_name: &str, item_name: &str) -> Option<&IoBuffer> {
             // find set in set
             let set_index = self
                 .output_sets
@@ -73,7 +89,7 @@ pub(crate) mod dandelion_structures {
             let first_buffer = self.output_sets[set_index].offset;
             let past_last_buffer = self.output_sets[set_index + 1].offset;
             let out_buffer_slice = &self.out_buffer_slice()[first_buffer..past_last_buffer];
-            let buffer_data = match out_buffer_slice.iter().find(|buffer| {
+            out_buffer_slice.iter().find(|buffer| {
                 if buffer.ident_len != item_name.len() {
                     return false;
                 }
@@ -85,19 +101,7 @@ pub(crate) mod dandelion_structures {
                     }
                 }
                 true
-            }) {
-                Some(buffer_ref) => buffer_ref,
-                None => return None,
-            };
-            if buffer_data.data_len != 0 && buffer_data.data.is_null() {
-                panic!("Non zero length data has NULL pointer");
-            }
-            return unsafe {
-                Some(core::slice::from_raw_parts(
-                    buffer_data.data as *const u8,
-                    buffer_data.data_len,
-                ))
-            };
+            })
         }
 
         #[allow(unused)]
@@ -142,6 +146,7 @@ pub(crate) mod dandelion_structures {
         pub ident: &'static str,
         pub key: usize,
         pub data: Vec<u8>,
+        pub logical_size: u64,
     }
 
     #[cfg(test)]
@@ -198,6 +203,7 @@ pub(crate) mod dandelion_structures {
                     key: item.key,
                     data: input_data[input_data.len() - 1].as_ptr() as *const c_void,
                     data_len: input_data[input_data.len() - 1].len(),
+                    logical_size: item.logical_size,
                 })
             }
         }
@@ -224,6 +230,7 @@ pub(crate) mod dandelion_structures {
             offset: 0,
         });
         let new_sys_data = DandelionSystemData {
+            abi_version: DANDELION_ABI_VERSION,
             exit_code: 0,
             heap_begin: heap.as_ptr() as usize,
             heap_end: heap_end as usize,
@@ -248,9 +255,14 @@ pub(crate) mod dandelion_structures {
         dandelion_exit_check!(setup, "Should not have error after init");
         return setup;
     }
+    /// interface version, see DANDELION_ABI_VERSION in system.h
+    const DANDELION_ABI_VERSION: u32 = 1;
+
     /// dandelion structures to use
     #[repr(C)]
     struct DandelionSystemData {
+        /// interface version the function was built against
+        abi_version: u32,
         /// exit code of the function
         exit_code: i32,
         /// address at which the heap starts
@@ -283,11 +295,12 @@ pub(crate) mod dandelion_structures {
     }
 
     #[repr(C)]
-    struct IoBuffer {
+    pub(crate) struct IoBuffer {
         ident: *const c_char,
         ident_len: size_t,
         data: *const c_void,
         data_len: size_t,
         key: size_t,
+        logical_size: u64,
     }
 }

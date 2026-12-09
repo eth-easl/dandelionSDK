@@ -6,6 +6,7 @@ extern "C" {
 #endif
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "dandelion/io_buffer.h"
 
@@ -44,7 +45,15 @@ void __dandelion_system_set_thread_pointer(void *ptr);
   258                     // free was called but the index showed no occupation
 #define DANDELION_OOM 259 // Ran out of memory for critical operation
 
+// Version of the interface between platform and function (layout of
+// the structures in this file and in io_buffer.h). Needs to be bumped on every
+// incompatible change and match DANDELION_ABI_VERSION of the platform.
+#define DANDELION_ABI_VERSION 1
+
 struct dandelion_system_data {
+  // Interface version the function was built against. Statically initialized,
+  // so the platform can check it before setting up the function.
+  uint32_t abi_version;
   // Exit code of the process, set by the runtime at exit
   int exit_code;
 

@@ -230,6 +230,7 @@ void __dandelion_platform_init(void) {
         current_buffer->ident = item_ident_buffer;
         current_buffer->ident_len = item_ident_len;
         current_buffer->key = 0;
+        current_buffer->logical_size = 0;
         int item_fd =
             __syscall(SYS_openat, set_folder_fd, set_dirent->d_name, O_RDONLY);
         if (item_fd < 0)

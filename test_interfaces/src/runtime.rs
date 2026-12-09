@@ -3,7 +3,9 @@ use std::ops::Rem;
 
 use libc::{c_int, c_void, size_t};
 
-use crate::dandelion_structures::{dandelion_exit_check, initialize_dandelion};
+use crate::dandelion_structures::{
+    dandelion_exit_check, initialize_dandelion, DandelionItem, DandelionSet, IoBuffer,
+};
 
 extern "C" {
     /// initialize dandelion
@@ -16,6 +18,37 @@ extern "C" {
     fn dandelion_alloc(size: size_t, alignment: size_t) -> *mut c_void;
     /// dandelion internal free
     fn dandelion_free(free_ptr: *mut c_void);
+    /// get an input buffer
+    fn dandelion_get_input(set_idx: size_t, buf_idx: size_t) -> *mut IoBuffer;
+    /// add a buffer to an output set
+    fn dandelion_add_output(set_idx: size_t, buf: IoBuffer);
+}
+
+#[test]
+fn test_logical_size_passes_through() {
+    // does not fit into 32 bits, to catch truncation
+    let logical_size = 1u64 << 40;
+    let setup = initialize_dandelion(
+        8192,
+        vec![DandelionSet {
+            ident: "in",
+            items: vec![DandelionItem {
+                ident: "item",
+                key: 0,
+                data: vec![1, 2, 3],
+                logical_size,
+            }],
+        }],
+        vec!["out"],
+    );
+    // forward the input unchanged, so its logical size goes through
+    // dandelion_init into the runtime and through dandelion_exit back out
+    let input = unsafe { dandelion_get_input(0, 0) };
+    assert!(!input.is_null(), "Should get the input buffer");
+    unsafe { dandelion_add_output(0, core::ptr::read(input)) };
+    unsafe { dandelion_exit(0) };
+    dandelion_exit_check!(setup, "Should not have error after exit");
+    assert_eq!(Some(logical_size), setup.get_item_logical_size("out", "item"));
 }
 
 #[test]

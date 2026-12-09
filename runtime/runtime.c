@@ -63,11 +63,7 @@ void dandelion_init(void) {
     set->buffers_cap = num_bufs;
     for (size_t j = 0; j < num_bufs; ++j) {
       size_t buf_offset = sysdata.input_sets[i].offset + j;
-      set->buffers[j].ident = sysdata.input_bufs[buf_offset].ident;
-      set->buffers[j].ident_len = sysdata.input_bufs[buf_offset].ident_len;
-      set->buffers[j].data = sysdata.input_bufs[buf_offset].data;
-      set->buffers[j].data_len = sysdata.input_bufs[buf_offset].data_len;
-      set->buffers[j].key = sysdata.input_bufs[buf_offset].key;
+      set->buffers[j] = sysdata.input_bufs[buf_offset];
     }
   }
 
@@ -113,11 +109,8 @@ void dandelion_exit(int exit_code) {
       IoBuffer *tree_buf = &tree_set->buffers[j];
       IoBuffer *raw_buf =
           &sysdata.output_bufs[sysdata.output_sets[i].offset + j];
-      raw_buf->ident = tree_buf->ident;
-      raw_buf->ident_len = tree_buf->ident_len;
-      raw_buf->data = tree_buf->data;
-      raw_buf->data_len = tree_buf->data_len;
-      raw_buf->key = tree_buf->key;
+      // copy the whole descriptor, so no field is lost
+      *raw_buf = *tree_buf;
     }
   }
   // sentinel set output
