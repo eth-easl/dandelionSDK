@@ -11,4 +11,6 @@ ac_cv_func_posix_spawnp=no
 ac_cv_func_sigaction=no
 ac_cv_func_sysconf=no
 ac_cv_func_vfork=no
+ac_cv_func_getentropy=no
+ac_cv_func_getrandom=no
 ac_cv_header_sched_h=no

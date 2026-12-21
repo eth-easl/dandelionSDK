@@ -249,13 +249,6 @@ int execve(const char *name, char *const argv[], char *const env[]) {
   return -1;
 }
 
-int fcntl(int fd, int op, ...) {
-  (void)fd;
-  (void)op;
-  errno = ENOSYS;
-  return -1;
-}
-
 void siglongjmp(sigjmp_buf env, int val) {
   (void)env;
   (void)val;
