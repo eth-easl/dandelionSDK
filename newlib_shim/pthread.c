@@ -131,9 +131,17 @@ int pthread_rwlock_unlock(pthread_rwlock_t *rwlock) { return EINVAL; }
 
 int pthread_cond_init(pthread_cond_t *restrict cond,
                       const pthread_condattr_t *restrict attr) {
-  return EAGAIN;
+  (void)attr;
+  *cond = _PTHREAD_COND_INITIALIZER;
+  return 0;
 }
-int pthread_cond_destroy(pthread_cond_t *cond) { return EINVAL; }
+int pthread_cond_destroy(pthread_cond_t *cond) {
+  if (*cond != _PTHREAD_COND_INITIALIZER) {
+    return EINVAL;
+  }
+  *cond = 0;
+  return 0;
+}
 int pthread_condattr_init(pthread_condattr_t *attr) {
   (void)attr;
   errno = ENOSYS;
