@@ -174,8 +174,8 @@ int pthread_cond_timedwait(pthread_cond_t *restrict cond,
                            const struct timespec *restrict abstim) {
   return ENOTRECOVERABLE;
 }
-int pthread_cond_signal(pthread_cond_t *cond) { return EINVAL; }
-int pthread_cond_broadcast(pthread_cond_t *cond) { return EINVAL; }
+int pthread_cond_signal(pthread_cond_t *cond) { return 0; }
+int pthread_cond_broadcast(pthread_cond_t *cond) { return 0; }
 
 int pthread_barrier_init(pthread_barrier_t *barrier,
                          const pthread_barrierattr_t *attr, unsigned count) {
